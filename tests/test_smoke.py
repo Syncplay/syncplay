@@ -21,7 +21,9 @@ try:
     import syncplay.ui.gui  # noqa: F401  (importing a Qt binding must work)
 
     QT_AVAILABLE = True
-except ImportError:
+except (ImportError, AttributeError):
+    # A binding that fails mid-import can leave syncplay.vendor.Qt partially
+    # initialized; the retry then raises AttributeError, not ImportError.
     QT_AVAILABLE = False
 
 
