@@ -4,7 +4,7 @@ dynamic = ["version"]
 description = "Client/server to synchronize media playback on mpv/VLC/MPC-HC/MPC-BE on many computers"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 authors = [{ name = "Syncplay", email = "dev@syncplay.pl" }]
 maintainers = [{ name = "Syncplay", email = "dev@syncplay.pl" }]
 keywords = ["sync", "playback", "mpv", "vlc", "mpc-hc", "watch-party"]
@@ -23,7 +23,6 @@ classifiers=[
     "Environment :: X11 Applications :: Qt",
     "Framework :: Twisted",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: MacOS :: MacOS X",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
@@ -38,6 +37,8 @@ classifiers=[
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Internet",
     "Topic :: Multimedia :: Video"
 ]
@@ -65,7 +66,7 @@ syncplay = "syncplay.ep_client:main"
 version = { attr = "syncplay.version" }
 
 [build-system]
-requires = ["setuptools >= 61.0"]
+requires = ["setuptools >= 77"]
 build-backend = "setuptools.build_meta"
 
 [dependency-groups]
@@ -76,8 +77,10 @@ dev = [
 ]
 
 [tool.ruff]
-# Vendored Qt helper (kept byte-identical to upstream) and the PyInstaller and
-# dmgbuild configuration scripts, which are executed with injected globals.
+# Vendored Qt helper: upstream Qt.py 1.4.2 plus local fixes (shiboken6/QtCore
+# import fallbacks, stderr guard in _warn, PyInstaller frozen binding order).
+# The PyInstaller and dmgbuild configuration scripts are executed with
+# injected globals.
 extend-exclude = ["syncplay/vendor", "build.spec", "appdmg.py"]
 
 [tool.ruff.lint]
