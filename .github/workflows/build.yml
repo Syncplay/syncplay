@@ -131,7 +131,7 @@ jobs:
         run: |
           curl -LO https://www.python.org/ftp/python/3.10.6/python-3.10.6-macos11.pkg
           sudo installer -verbose -pkg ./python-3.10.6-macos11.pkg -target /
-          echo "/Library/Frameworks/Python.framework/Versions/3.10/bin" >> $GITHUB_PATH
+          echo "/Library/Frameworks/Python.framework/Versions/3.10/bin" >> "$GITHUB_PATH"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -170,7 +170,10 @@ jobs:
             "$CRYPTOGRAPHY" "$CHARSET_NORMALIZER"
 
       - name: Build
-        run: uv run pyinstaller --noconfirm build.spec
+        # --no-sync: plain `uv run` would restore the locked cryptography,
+        # which was built from source as a single-arch binary and would undo
+        # the universal2 wheel override above.
+        run: uv run --no-sync pyinstaller --noconfirm build.spec
 
       - name: Test packaged GUI startup
         run: |
@@ -186,8 +189,9 @@ jobs:
       - name: Prepare for deployment
         run: |
           ls -al
-          export VER="$(python3 -c 'import syncplay; print(syncplay.version)')"
-          echo "VER=$VER" >> $GITHUB_ENV
+          VER="$(python3 -c 'import syncplay; print(syncplay.version)')"
+          export VER
+          echo "VER=$VER" >> "$GITHUB_ENV"
           mkdir dist_actions
           ci/macos-deploy.sh
           ls -al dist_actions
@@ -219,11 +223,12 @@ jobs:
       - name: Prepare for deployment
         run: |
           ls -al
-          export VER="$(python3 -c 'import syncplay; print(syncplay.version)')"
-          echo "VER=$VER" >> $GITHUB_ENV
+          VER="$(python3 -c 'import syncplay; print(syncplay.version)')"
+          export VER
+          echo "VER=$VER" >> "$GITHUB_ENV"
           mkdir dist_actions
-          mv /tmp/syncplay.deb dist_actions/syncplay_${VER}.deb
-          mv /tmp/syncplay-server.deb dist_actions/syncplay-server_${VER}.deb
+          mv /tmp/syncplay.deb "dist_actions/syncplay_${VER}.deb"
+          mv /tmp/syncplay-server.deb "dist_actions/syncplay-server_${VER}.deb"
           ls -al dist_actions
 
       - name: Deploy full deb
