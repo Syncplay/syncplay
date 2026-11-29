@@ -547,6 +547,8 @@ class Room(object):
         self._lastUpdate = time.time()
         self._lastSavedUpdate = 0
         self._position = 0
+        self._stateEstablished = False
+        self._statePendingSince = None
         self._permanent = False
 
     def __str__(self, *args, **kwargs):
@@ -581,7 +583,8 @@ class Room(object):
             self._roomsDbHandle.deleteRoom(self._name)
         else:
             processed_playlist = getListAsMultilineString(self._playlist)
-            self._roomsDbHandle.saveRoom(self._name, processed_playlist, self._playlistIndex, self._position, self._lastSavedUpdate)
+            position = self._position if self._position is not None else 0
+            self._roomsDbHandle.saveRoom(self._name, processed_playlist, self._playlistIndex, position, self._lastSavedUpdate)
 
     def loadRoom(self, room):
         name, playlist, playlistindex, position, lastupdate = room
@@ -590,6 +593,7 @@ class Room(object):
         self._playlistIndex = playlistindex
         self._position = position
         self._lastSavedUpdate = lastupdate
+        self._stateEstablished = True
 
     def getName(self):
         return self._name
@@ -598,14 +602,20 @@ class Room(object):
         age = time.time() - self._lastUpdate
         if self._watchers and age > 1:
             watcher = min(self._watchers.values())
-            self._setBy = watcher
-            self._position = watcher.getPosition()
-            self._lastSavedUpdate = self._lastUpdate = time.time()
-            return self._position
-        elif self._position is not None:
+            position = watcher.getPosition()
+            if position is not None:
+                self._setBy = watcher
+                self._position = position
+                self._stateEstablished = True
+                self._statePendingSince = None
+                self._lastSavedUpdate = self._lastUpdate = time.time()
+                return self._position
+        elif self._stateEstablished and self._position is not None:
             return self._position + (age if self._playState == self.STATE_PLAYING else 0)
-        else:
-            return 0
+        if self._statePendingSince is not None \
+                and time.time() - self._statePendingSince > constants.SERVER_STATELESS_GRACE:
+            return 0  # Legacy fallback so clients that never report a position still get served
+        return None
 
     def setPaused(self, paused=STATE_PAUSED, setBy=None):
         self._playState = paused
@@ -613,7 +623,11 @@ class Room(object):
         self.writeToDb()
 
     def setPosition(self, position, setBy=None):
+        if position is None:
+            return
         self._position = position
+        self._stateEstablished = True
+        self._statePendingSince = None
         for watcher in self._watchers.values():
             watcher.setPosition(position)
             self._setBy = setBy
@@ -634,6 +648,8 @@ class Room(object):
     def addWatcher(self, watcher):
         if self._watchers or self.isPersistent():
             watcher.setPosition(self.getPosition())
+        if not self._stateEstablished and self._statePendingSince is None:
+            self._statePendingSince = time.time()
         self._watchers[watcher.getName()] = watcher
         watcher.setRoom(self)
 
@@ -681,14 +697,20 @@ class ControlledRoom(Room):
         age = time.time() - self._lastUpdate
         if self._controllers and age > 1:
             watcher = min(self._controllers.values())
-            self._setBy = watcher
-            self._position = watcher.getPosition()
-            self._lastUpdate = time.time()
-            return self._position
-        elif self._position is not None:
+            position = watcher.getPosition()
+            if position is not None:
+                self._setBy = watcher
+                self._position = position
+                self._stateEstablished = True
+                self._statePendingSince = None
+                self._lastUpdate = time.time()
+                return self._position
+        elif self._stateEstablished and self._position is not None:
             return self._position + (age if self._playState == self.STATE_PLAYING else 0)
-        else:
-            return 0
+        if self._statePendingSince is not None \
+                and time.time() - self._statePendingSince > constants.SERVER_STATELESS_GRACE:
+            return 0  # Legacy fallback so clients that never report a position still get served
+        return None
 
     def addController(self, watcher):
         self._controllers[watcher.getName()] = watcher

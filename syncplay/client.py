@@ -451,6 +451,13 @@ class SyncplayClient(object):
 
     def _changePlayerStateAccordingToGlobalState(self, position, paused, doSeek, setBy):
         madeChangeOnPlayer = False
+        if setBy is None and self._player and self.getPlayerPosition() > constants.SEEK_THRESHOLD:
+            # Bootstrap state from a freshly (re-)created room with no known playstate:
+            # it carries no ground truth, so keep playing instead of rewinding to 00:00.
+            # Our own next state update seeds the room with our position instead.
+            self._lastGlobalUpdate = time.time()
+            self.ui.showDebugMessage("Ignored bootstrap playstate (no setBy, unknown room position)")
+            return madeChangeOnPlayer
         pauseChanged = paused != self.getGlobalPaused() or paused != self.getPlayerPaused()
         diff = self.getPlayerPosition() - position
         if self._lastGlobalUpdate is None:
