@@ -29,6 +29,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
 
+      - name: Lint the workflows
+        uses: rhysd/actionlint@v1
+
       - name: Check the lockfile
         run: uv lock --check
 
@@ -59,7 +62,9 @@ jobs:
         include:
           - python-version: "3.8"
             architecture: x86
-          - python-version: "3.8"
+          # PySide6 requires Python >= 3.11, so the x64 build must stay on a
+          # modern interpreter to keep shipping Qt 6.
+          - python-version: "3.12"
             architecture: x64
     steps:
       - name: Checkout
@@ -75,7 +80,7 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Install the project
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
 
       - name: Build
         run: uv run pyinstaller --noconfirm build.spec
@@ -103,16 +108,16 @@ jobs:
         with:
           name: Syncplay_${{ env.VER }}_${{ matrix.architecture }}_Portable
           path: |
-          retention-days: ${{ github.event_name == \'pull_request\' && 7 || 14 }}
             dist/syncplay
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}
 
       - name: Deploy installer
         uses: actions/upload-artifact@v6
         with:
           name: Syncplay-${{ env.VER }}-${{ matrix.architecture }}-Setup.exe
           path: |
-          retention-days: ${{ github.event_name == \'pull_request\' && 7 || 14 }}
             Syncplay-${{ env.VER }}-Setup.exe
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}
 
   macos:
     name: Build for macOS
@@ -131,7 +136,7 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Install the project
-        run: uv sync --all-extras --dev --python /Library/Frameworks/Python.framework/Versions/3.10/bin/python3.10
+        run: uv sync --locked --all-extras --dev --python /Library/Frameworks/Python.framework/Versions/3.10/bin/python3.10
 
       - name: Build universal2 dependencies
         env:
@@ -149,6 +154,8 @@ jobs:
           # cannot follow uv.lock here. These are the newest versions that still
           # publish macosx_*_universal2 wheels for this interpreter; bump them
           # only after checking that a universal2 wheel exists for the version.
+          # Dependabot cannot see these pins because they live only here, so
+          # re-check them (and their CVE status) manually every few months.
           CRYPTOGRAPHY: cryptography==44.0.2
           CHARSET_NORMALIZER: charset-normalizer==3.4.1
         run: |
@@ -161,6 +168,17 @@ jobs:
 
       - name: Build
         run: uv run pyinstaller --noconfirm build.spec
+
+      - name: Test packaged GUI startup
+        run: |
+          ./dist/Syncplay.app/Contents/MacOS/Syncplay &
+          APP_PID=$!
+          sleep 10
+          if ! kill -0 "$APP_PID" 2>/dev/null; then
+            echo "Packaged Syncplay.app exited during startup"
+            exit 1
+          fi
+          kill "$APP_PID"
 
       - name: Prepare for deployment
         run: |
@@ -176,8 +194,8 @@ jobs:
         with:
           name: Syncplay_${{ env.VER }}.dmg
           path: |
-          retention-days: ${{ github.event_name == \'pull_request\' && 7 || 14 }}
             dist_actions/Syncplay_${{ env.VER }}.dmg
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}
 
   deb:
     name: Build Debian package
@@ -210,13 +228,13 @@ jobs:
         with:
           name: syncplay.deb
           path: |
-          retention-days: ${{ github.event_name == \'pull_request\' && 7 || 14 }}
             dist_actions/syncplay_*.deb
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}
 
       - name: Deploy server deb
         uses: actions/upload-artifact@v6
         with:
           name: syncplay-server.deb
           path: |
-          retention-days: ${{ github.event_name == \'pull_request\' && 7 || 14 }}
             dist_actions/syncplay-server_*.deb
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}
