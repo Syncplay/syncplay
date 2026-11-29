@@ -4,7 +4,7 @@ dynamic = ["version"]
 description = "Client/server to synchronize media playback on mpv/VLC/MPC-HC/MPC-BE on many computers"
 readme = "README.md"
 requires-python = ">=3.8"
-license = "Apache-2.0"
+license = { text = "Apache-2.0" }
 authors = [{ name = "Syncplay", email = "dev@syncplay.pl" }]
 maintainers = [{ name = "Syncplay", email = "dev@syncplay.pl" }]
 keywords = ["sync", "playback", "mpv", "vlc", "mpc-hc", "watch-party"]
@@ -23,6 +23,7 @@ classifiers=[
     "Environment :: X11 Applications :: Qt",
     "Framework :: Twisted",
     "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: Apache Software License",
     "Operating System :: MacOS :: MacOS X",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
@@ -66,7 +67,10 @@ syncplay = "syncplay.ep_client:main"
 version = { attr = "syncplay.version" }
 
 [build-system]
-requires = ["setuptools >= 77"]
+# Keep >= 61 (not higher): the Python 3.8 Windows x86 build resolves the
+# build backend on 3.8, and setuptools dropped 3.8 support in 77. That also
+# keeps the license table form (SPDX expressions need setuptools >= 77).
+requires = ["setuptools >= 61"]
 build-backend = "setuptools.build_meta"
 
 [dependency-groups]
