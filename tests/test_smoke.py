@@ -51,6 +51,20 @@ class MessageTests(unittest.TestCase):
                 self.assertTrue(messages.getMessage(key), (language, key))
 
 
+class InitialLanguageTests(unittest.TestCase):
+    def test_frozen_sys_does_not_break_initial_language_detection(self):
+        # PyInstaller sets sys.frozen to True and py2app used 'macosx_app';
+        # the frozen check must not raise for either value. (It used to raise
+        # TypeError for True, silently falling back to English on macOS.)
+        import sys
+        from unittest import mock
+
+        self.assertTrue(messages.isValidLanguage(messages.getInitialLanguage()))
+        with mock.patch.object(sys, 'frozen', True, create=True), \
+                mock.patch.object(sys, 'platform', 'darwin'):
+            self.assertTrue(messages.isValidLanguage(messages.getInitialLanguage()))
+
+
 class ResourceTests(unittest.TestCase):
     def test_runtime_resources_are_shipped(self):
         for name in (

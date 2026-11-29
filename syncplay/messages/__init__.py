@@ -84,7 +84,8 @@ def getInitialLanguage():
     try:
         import sys
         frozen = getattr(sys, 'frozen', '')
-        if frozen and frozen in 'macosx_app':
+        # Frozen macOS bundles (py2app sets 'macosx_app', PyInstaller sets True)
+        if frozen and sys.platform == 'darwin':
             from syncplay.vendor.Qt.QtCore import QLocale
             initialLanguage = QLocale.system().uiLanguages()[0].split('-')[0]
         else:
