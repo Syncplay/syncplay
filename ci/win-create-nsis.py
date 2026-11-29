@@ -35,7 +35,7 @@ def get_nsis_path():
 
 NSIS_COMPILE = get_nsis_path()
 
-OUT_DIR = "dist/syncplay" #"syncplay_v{}".format(syncplay.version)
+OUT_DIR = "dist/syncplay"
 SETUP_SCRIPT_PATH = "syncplay_setup.nsi"
 
 languages = getLanguages()
@@ -100,6 +100,7 @@ NSIS_SCRIPT_TEMPLATE = r"""
   !include LogicLib.nsh
   !include nsDialogs.nsh
   !include FileFunc.nsh
+  !include x64.nsh
 
 """ + loadLanguageFileString + r"""
 
@@ -109,7 +110,7 @@ NSIS_SCRIPT_TEMPLATE = r"""
   OutFile "Syncplay-$version-Setup.exe"
   InstallDir $$PROGRAMFILES\Syncplay
   RequestExecutionLevel admin
-  ManifestDPIAware false
+  ManifestDPIAware true
   XPStyle on
   Icon syncplay\resources\icon.ico ;Change DIR
   SetCompressor /SOLID lzma
@@ -201,6 +202,15 @@ NSIS_SCRIPT_TEMPLATE = r"""
 
     ;StrCpy $$CheckBox_Associate_State $${BST_CHECKED}
     StrCpy $$CheckBox_StartMenuShortcut_State $${BST_CHECKED}
+
+    ;Remember the previous install location; otherwise install 64-bit builds
+    ;into Program Files instead of the 32-bit default (Program Files (x86)).
+    ReadRegStr $$R2 HKLM SOFTWARE\Syncplay "Install_Dir"
+    $${If} $$R2 != ""
+      StrCpy $$INSTDIR $$R2
+    $${ElseIf} $${RunningX64}
+      StrCpy $$INSTDIR "$$PROGRAMFILES64\Syncplay"
+    $${EndIf}
 
     Call GetSize
     Call DriveSpace
@@ -506,11 +516,7 @@ NSIS_SCRIPT_TEMPLATE = r"""
     DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Syncplay"
     DeleteRegKey HKLM SOFTWARE\Syncplay
     Delete $$INSTDIR\uninstall.exe
-    RMDir $$INSTDIR\Syncplay\\resources\lua\intf
-    RMDir $$INSTDIR\Syncplay\\resources\lua
-    RMDir $$INSTDIR\Syncplay\\resources
-    RMDir $$INSTDIR\resources
-    RMDir $$INSTDIR\lib
+    RMDir $$INSTDIR\_internal
     RMDir $$INSTDIR
 
     $${If} $$Uninst_CheckBox_Config_State == $${BST_CHECKED}
@@ -575,39 +581,12 @@ class NSISScript(object):
         for dir_ in fileList.keys():
             for file_ in fileList[dir_]:
                 delete.append('DELETE "$INSTDIR\\{}\\{}"'.format(dir_, file_))
-            delete.append('RMdir "$INSTDIR\\{}"'.format(file_))
+        # RMDir only removes empty directories, so emit the deepest ones first.
+        for dir_ in reversed(list(fileList.keys())):
+            delete.append('RMDir "$INSTDIR\\{}"'.format(dir_))
         return "\n".join(delete)
 
-def pruneUnneededLibraries():
-    from pathlib import Path
-    cwd = os.getcwd()
-    libDir = cwd + '\\' + OUT_DIR + '\\lib\\'
-    unneededModules = ['PySide2.Qt3D*', 'PySide2.QtAxContainer.pyd', 'PySide2.QtCharts.pyd', 'PySide2.QtConcurrent.pyd',
-                       'PySide2.QtDataVisualization.pyd', 'PySide2.QtHelp.pyd', 'PySide2.QtLocation.pyd',
-                       'PySide2.QtMultimedia.pyd', 'PySide2.QtMultimediaWidgets.pyd', 'PySide2.QtOpenGL.pyd',
-                       'PySide2.QtPositioning.pyd', 'PySide2.QtPrintSupport.pyd', 'PySide2.QtQml.pyd',
-                       'PySide2.QtQuick.pyd', 'PySide2.QtQuickWidgets.pyd', 'PySide2.QtScxml.pyd', 'PySide2.QtSensors.pyd',
-                       'PySide2.QtSql.pyd', 'PySide2.QtSvg.pyd', 'PySide2.QtTest.pyd', 'PySide2.QtTextToSpeech.pyd',
-                       'PySide2.QtUiTools.pyd', 'PySide2.QtWebChannel.pyd', 'PySide2.QtWebEngine.pyd',
-                       'PySide2.QtWebEngineCore.pyd', 'PySide2.QtWebEngineWidgets.pyd', 'PySide2.QtWebSockets.pyd',
-                       'PySide2.QtWinExtras.pyd', 'PySide2.QtXml.pyd', 'PySide2.QtXmlPatterns.pyd']
-    unneededLibs = ['Qt53D*', 'Qt5Charts.dll', 'Qt5Concurrent.dll', 'Qt5DataVisualization.dll', 'Qt5Gamepad.dll', 'Qt5Help.dll',
-                    'Qt5Location.dll', 'Qt5Multimedia.dll', 'Qt5MultimediaWidgets.dll', 'Qt5OpenGL.dll', 'Qt5Positioning.dll',
-                    'Qt5PrintSupport.dll', 'Qt5Quick.dll', 'Qt5QuickWidgets.dll', 'Qt5Scxml.dll', 'Qt5Sensors.dll', 'Qt5Sql.dll',
-                    'Qt5Svg.dll', 'Qt5Test.dll', 'Qt5TextToSpeech.dll', 'Qt5WebChannel.dll', 'Qt5WebEngine.dll',
-                    'Qt5WebEngineCore.dll', 'Qt5WebEngineWidgets.dll', 'Qt5WebSockets.dll', 'Qt5WinExtras.dll', 'Qt5Xml.dll',
-                    'Qt5XmlPatterns.dll']
-    windowsDLL = ['MSVCP140.dll', 'VCRUNTIME140.dll']
-    deleteList = unneededModules + unneededLibs + windowsDLL
-    deleteList.append('api-*')
-    for filename in deleteList:
-        for p in Path(libDir).glob(filename):
-            p.unlink()
-
-
 def run():
-    print('*** deleting unnecessary libraries and modules ***')
-    pruneUnneededLibraries()
     script = NSISScript()
     script.create()
     print("*** compiling the NSIS setup script ***")
