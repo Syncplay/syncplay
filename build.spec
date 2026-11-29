@@ -29,7 +29,7 @@ a = Analysis(
     runtime_hooks=[],
     excludes=[],
     noarchive=False,
-    optimize=1,
+    optimize=0,
 )
 
 b = Analysis(
@@ -37,7 +37,7 @@ b = Analysis(
     pathex=[],
     binaries=[],
     datas=[['syncplay/resources', 'resources']],
-    optimize=1,
+    optimize=0,
 )
 MERGE((a, "client", "client"), (b, "server", "server"))
 pyz = PYZ(a.pure)
