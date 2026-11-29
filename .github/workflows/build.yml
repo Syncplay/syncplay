@@ -30,7 +30,8 @@ jobs:
         uses: astral-sh/setup-uv@v5
 
       - name: Lint the workflows
-        uses: rhysd/actionlint@v1
+        # rhysd/actionlint publishes only version tags, no vN major tag.
+        uses: rhysd/actionlint@v1.7.12
 
       - name: Check the lockfile
         run: uv lock --check
@@ -144,9 +145,11 @@ jobs:
           ARCHFLAGS: -arch x86_64 -arch arm64
         run: |
           # Compile the locked versions from source so the binary matches uv.lock.
+          # uv pip freeze prints PEP 503-normalized names, so zope.interface is
+          # listed as "zope-interface".
           freeze() { uv pip freeze --python .venv/bin/python | sed -n "s/^$1==//p"; }
           uv pip install --python .venv/bin/python --reinstall --no-binary :all: \
-            "cffi==$(freeze cffi)" "zope.interface==$(freeze 'zope\.interface')"
+            "cffi==$(freeze cffi)" "zope.interface==$(freeze zope-interface)"
 
       - name: Install universal2 wheels
         env:
