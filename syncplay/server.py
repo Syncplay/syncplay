@@ -583,7 +583,7 @@ class Room(object):
             self._roomsDbHandle.deleteRoom(self._name)
         else:
             processed_playlist = getListAsMultilineString(self._playlist)
-            position = self._position if self._position is not None else 0
+            position = self._position if self._stateEstablished else None
             self._roomsDbHandle.saveRoom(self._name, processed_playlist, self._playlistIndex, position, self._lastSavedUpdate)
 
     def loadRoom(self, room):
@@ -593,7 +593,7 @@ class Room(object):
         self._playlistIndex = playlistindex
         self._position = position
         self._lastSavedUpdate = lastupdate
-        self._stateEstablished = True
+        self._stateEstablished = position is not None
 
     def getName(self):
         return self._name
@@ -628,9 +628,9 @@ class Room(object):
         self._position = position
         self._stateEstablished = True
         self._statePendingSince = None
+        self._setBy = setBy
         for watcher in self._watchers.values():
             watcher.setPosition(position)
-            self._setBy = setBy
         self.writeToDb()
 
     def setPermanent(self, newState):
