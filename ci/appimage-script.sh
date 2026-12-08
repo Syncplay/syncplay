@@ -24,11 +24,15 @@
 set -x
 set -e
 
-# first argument selects the fuse variant:
-#   fuse2 -> Ubuntu 22.04 and older (libfuse2)
-#   fuse3 -> Ubuntu 24.04 and newer (libfuse3)
-# anything else (or no argument) builds both variants
-FUSE_VARIANT="${1:-both}"
+if [ "$#" -ne 0 ]; then
+    echo "error: unexpected argument: $1 (this script builds a single AppImage and takes no arguments)" >&2
+    exit 2
+fi
+
+# Builds a single AppImage. No libfuse needs to be bundled or matched per
+# Ubuntu version: appimagetool embeds AppImage/type2-runtime, which is
+# statically linked against fuse3 and needs no host libfuse at all, and a
+# bundled libfuse would only become visible after the AppImage is mounted.
 
 # use RAM disk if possible
 if [ "$CI" == "" ] && [ -d /dev/shm ]; then
@@ -106,9 +110,9 @@ cp "$REPO_ROOT"/syncplay/resources/syncplay.desktop ./pl.syncplay.syncplay.deskt
 export PIP_REQUIREMENTS="."
 export PIP_WORKDIR="$REPO_ROOT"
 export VERSION="$(cd "$REPO_ROOT" && python3 -c 'import syncplay; print(syncplay.version)')"
-export OUTPUT=Syncplay-$VERSION-x86_64.AppImage
 
-# resolve a shared library path, trying common locations then ldconfig
+# resolve a shared library path, trying common locations then ldconfig;
+# fails the build if the library cannot be found
 resolve_lib () {
     local name="$1"
     local cand
@@ -121,43 +125,29 @@ resolve_lib () {
             return
         fi
     done
-    cand=$(ldconfig -p 2>/dev/null | grep -m1 "/$name$" | awk '{print $NF}')
-    echo "$cand"
+    cand=$(ldconfig -p 2>/dev/null | grep -m1 "/${name//./\\.}$" | awk '{print $NF}')
+    if [ -n "$cand" ]; then
+        echo "$cand"
+        return
+    fi
+    echo "error: shared library not found: $name" >&2
+    return 1
 }
 
-# build one appimage variant: set the fuse library first so linuxdeploy bundles
-# it into the AppDir, then create the AppImage with appimagetool.
-# --appimage-type is not implemented by the available appimagetool version, so
-# the fuse version is differentiated by which libfuse is bundled:
-#   fuse2 -> libfuse.so.2      (Ubuntu 22.04 and older)
-#   fuse3 -> libfuse3.so.3     (Ubuntu 24.04 and newer)
-build_appimage () {
-    local fuse_lib="$1"
-    local suffix="$2"
+# resolve the libraries linuxdeploy must bundle up front, so a missing one
+# fails here instead of passing an empty -l argument to linuxdeploy
+LIB_GTHREAD=$(resolve_lib libgthread-2.0.so.0)
+LIB_XKBCOMMON_X11=$(resolve_lib libxkbcommon-x11.so.0)
+LIB_XCB=$(resolve_lib libxcb.so.1)
 
-    export FUSE_LIB="$fuse_lib"
+# linuxdeploy builds the AppDir (its primary purpose per the linuxdeploy user
+# guide), then appimagetool creates the AppImage from it.
+./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin conda \
+    -e $(which readelf) \
+    -i "$REPO_ROOT"/syncplay/resources/syncplay.png -d pl.syncplay.syncplay.desktop \
+    --custom-apprun AppRun.sh \
+    -l "$LIB_GTHREAD" \
+    -l "$LIB_XKBCOMMON_X11" \
+    -l "$LIB_XCB"
 
-    # linuxdeploy builds the AppDir (its primary purpose per the linuxdeploy user
-    # guide) and bundles the fuse library matching the target Ubuntu version.
-    ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin conda \
-        -e $(which readelf) \
-        -i "$REPO_ROOT"/syncplay/resources/syncplay.png -d pl.syncplay.syncplay.desktop \
-        --custom-apprun AppRun.sh \
-        -l "$(resolve_lib libgthread-2.0.so.0)" \
-        -l "$(resolve_lib libxkbcommon-x11.so.0)" \
-        -l "$(resolve_lib libxcb.so.1)" \
-        -l "$(resolve_lib "${FUSE_LIB}")"
-
-    # appimagetool creates the AppImage from the AppDir.
-    ./appimagetool-x86_64.AppImage AppDir "$OLD_CWD/Syncplay-$VERSION${suffix}-x86_64.AppImage"
-}
-
-# fuse2 appimage: runs on Ubuntu 22.04 and older
-if [ "$FUSE_VARIANT" = "fuse2" ] || [ "$FUSE_VARIANT" = "both" ]; then
-    build_appimage libfuse.so.2 ""
-fi
-
-# fuse3 appimage: runs on Ubuntu 24.04 and newer
-if [ "$FUSE_VARIANT" = "fuse3" ] || [ "$FUSE_VARIANT" = "both" ]; then
-    build_appimage libfuse3.so.3 "-fuse3"
-fi
+./appimagetool-x86_64.AppImage AppDir "$OLD_CWD/Syncplay-$VERSION-x86_64.AppImage"
