@@ -1,0 +1,53 @@
+name: Build AppImage
+
+on:
+  push:
+    branches: [master]
+    tags: ["*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    name: Build AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install dependencies
+        # linuxdeploy bundles these libraries into the AppDir. The AppImage
+        # runtime is statically linked, so no libfuse is needed to run the
+        # finished AppImage; fuse3 only provides the fusermount helper used
+        # while mounting it during validation.
+        run: sudo apt-get update && sudo apt-get install -y fuse3 libglib2.0-0 libxkbcommon-x11-0 libxcb1
+
+      - name: Build AppImage
+        run: ci/appimage-script.sh
+
+      - name: Validate AppImage
+        run: |
+          mkdir dist_actions
+          ci/appimage-deploy.sh
+
+      - name: Prepare for deployment
+        run: |
+          ls -al
+          VER="$(python3 -c 'import syncplay; print(syncplay.version)')"
+          export VER
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          ls -al dist_actions
+
+      - name: Deploy
+        uses: actions/upload-artifact@v6
+        with:
+          name: Syncplay-${{ env.VER }}-x86_64.AppImage
+          path: |
+            dist_actions/Syncplay-${{ env.VER }}-x86_64.AppImage
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}

@@ -1,4 +1,4 @@
-#! /bin/bash
+#!/bin/bash
 
 # Copyright (C) 2019 Syncplay
 # This file is licensed under the MIT license - http://opensource.org/licenses/MIT
@@ -24,6 +24,16 @@
 set -x
 set -e
 
+if [ "$#" -ne 0 ]; then
+    echo "error: unexpected argument: $1 (this script builds a single AppImage and takes no arguments)" >&2
+    exit 2
+fi
+
+# Builds a single AppImage. No libfuse needs to be bundled or matched per
+# Ubuntu version: appimagetool embeds AppImage/type2-runtime, which is
+# statically linked against fuse3 and needs no host libfuse at all, and a
+# bundled libfuse would only become visible after the AppImage is mounted.
+
 # use RAM disk if possible
 if [ "$CI" == "" ] && [ -d /dev/shm ]; then
     TEMP_BASE=/dev/shm
@@ -31,7 +41,7 @@ else
     TEMP_BASE=/tmp
 fi
 
-BUILD_DIR=$(mktemp -d -p "$TEMP_BASE" appimagelint-build-XXXXXX)
+BUILD_DIR=$(mktemp -d -p "$TEMP_BASE" appimage-build-XXXXXX)
 
 cleanup () {
     if [ -d "$BUILD_DIR" ]; then
@@ -43,20 +53,21 @@ trap cleanup EXIT
 
 # store repo root as variable
 REPO_ROOT=$(readlink -f $(dirname $(dirname "$0")))
-#REPO_ROOT="."
 OLD_CWD=$(readlink -f .)
 
 pushd "$BUILD_DIR"
 
-wget https://github.com/TheAssassin/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
 wget https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-conda/master/linuxdeploy-plugin-conda.sh
+wget https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
 
 chmod +x linuxdeploy*.AppImage
 chmod +x linuxdeploy*.sh
+chmod +x appimagetool*.AppImage
 
 # set up custom AppRun script
 cat > AppRun.sh <<\EAT
-#! /bin/bash
+#!/bin/bash
 # make sure to set APPDIR when run directly from the AppDir
 if [ -z $APPDIR ]; then APPDIR=$(readlink -f $(dirname "$0")); fi
 export LD_LIBRARY_PATH="$APPDIR"/usr/lib
@@ -85,11 +96,6 @@ cat > pl.syncplay.syncplay.appdata.xml <<\EAT
     </description>
     <launchable type="desktop-id">pl.syncplay.syncplay.desktop</launchable>
     <url type="homepage">https://syncplay.pl/</url>
-    <screenshots>
-        <screenshot type="default">
-            <image>https://syncplay.pl/2019-05-26.png</image>
-        </screenshot>
-    </screenshots>
     <provides>
         <id>pl.syncplay.syncplay.desktop</id>
     </provides>
@@ -103,16 +109,45 @@ cp "$REPO_ROOT"/syncplay/resources/syncplay.desktop ./pl.syncplay.syncplay.deskt
 #export CONDA_PACKAGES="Pillow"
 export PIP_REQUIREMENTS="."
 export PIP_WORKDIR="$REPO_ROOT"
-export VERSION="$(cat $REPO_ROOT/syncplay/__init__.py | awk '/version/ {gsub("\047", "", $3); print $NF}')"
-export OUTPUT=Syncplay-$VERSION-x86_64.AppImage
+export VERSION="$(cd "$REPO_ROOT" && python3 -c 'import syncplay; print(syncplay.version)')"
 
+# resolve a shared library path, trying common locations then ldconfig;
+# fails the build if the library cannot be found
+resolve_lib () {
+    local name="$1"
+    local cand
+    for cand in \
+        "/usr/lib/x86_64-linux-gnu/$name" \
+        "/lib/x86_64-linux-gnu/$name" \
+        "/usr/lib/$name"; do
+        if [ -f "$cand" ]; then
+            echo "$cand"
+            return
+        fi
+    done
+    cand=$(ldconfig -p 2>/dev/null | grep -m1 "/${name//./\\.}$" | awk '{print $NF}')
+    if [ -n "$cand" ]; then
+        echo "$cand"
+        return
+    fi
+    echo "error: shared library not found: $name" >&2
+    return 1
+}
+
+# resolve the libraries linuxdeploy must bundle up front, so a missing one
+# fails here instead of passing an empty -l argument to linuxdeploy
+LIB_GTHREAD=$(resolve_lib libgthread-2.0.so.0)
+LIB_XKBCOMMON_X11=$(resolve_lib libxkbcommon-x11.so.0)
+LIB_XCB=$(resolve_lib libxcb.so.1)
+
+# linuxdeploy builds the AppDir (its primary purpose per the linuxdeploy user
+# guide), then appimagetool creates the AppImage from it.
 ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin conda \
     -e $(which readelf) \
     -i "$REPO_ROOT"/syncplay/resources/syncplay.png -d pl.syncplay.syncplay.desktop \
-    --output appimage --custom-apprun AppRun.sh \
-    -l /usr/lib/x86_64-linux-gnu/libgthread-2.0.so.0 \
-    -l /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0 \
-    -l /usr/lib/x86_64-linux-gnu/libxcb.so.1 \
-;
+    --custom-apprun AppRun.sh \
+    -l "$LIB_GTHREAD" \
+    -l "$LIB_XKBCOMMON_X11" \
+    -l "$LIB_XCB"
 
-mv Syncplay*.AppImage "$OLD_CWD"
+./appimagetool-x86_64.AppImage AppDir "$OLD_CWD/Syncplay-$VERSION-x86_64.AppImage"
