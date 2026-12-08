@@ -1,64 +1,53 @@
 name: Build AppImage
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+    tags: ["*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  appimage-fuse2:
-    name: Build AppImage for fuse2 (Ubuntu 22.04 and older)
+  appimage:
+    name: Build AppImage
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Install FUSE dependencies
-        run: sudo apt-get update && sudo apt-get install -y libfuse2 libxkbcommon-x11-0 libxcb1 libglib2.0-0
+      - name: Install dependencies
+        # linuxdeploy bundles these libraries into the AppDir. The AppImage
+        # runtime is statically linked, so no libfuse is needed to run the
+        # finished AppImage; fuse3 only provides the fusermount helper used
+        # while mounting it during validation.
+        run: sudo apt-get update && sudo apt-get install -y fuse3 libglib2.0-0 libxkbcommon-x11-0 libxcb1
 
       - name: Build AppImage
-        run: ci/appimage-script.sh fuse2
+        run: ci/appimage-script.sh
 
       - name: Validate AppImage
         run: |
-          mkdir -p dist_actions
+          mkdir dist_actions
           ci/appimage-deploy.sh
 
-      - name: Prepare artifact version
+      - name: Prepare for deployment
         run: |
-          export VER="$(cat syncplay/__init__.py | awk '/version/ {gsub("\047", "", $3); print $NF}')"
-          echo "VER=$VER" >> $GITHUB_ENV
+          ls -al
+          VER="$(python3 -c 'import syncplay; print(syncplay.version)')"
+          export VER
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          ls -al dist_actions
 
-      - name: Upload AppImage artifact
-        uses: actions/upload-artifact@v4
+      - name: Deploy
+        uses: actions/upload-artifact@v6
         with:
           name: Syncplay-${{ env.VER }}-x86_64.AppImage
           path: |
             dist_actions/Syncplay-${{ env.VER }}-x86_64.AppImage
-
-  appimage-fuse3:
-    name: Build AppImage for fuse3 (Ubuntu 24.04 and newer)
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install FUSE dependencies
-        run: sudo apt-get update && sudo apt-get install -y libfuse3-3 libxkbcommon-x11-0 libxcb1 libglib2.0-0
-
-      - name: Build AppImage
-        run: ci/appimage-script.sh fuse3
-
-      - name: Validate AppImage
-        run: |
-          mkdir -p dist_actions
-          ci/appimage-deploy.sh
-
-      - name: Prepare artifact version
-        run: |
-          export VER="$(cat syncplay/__init__.py | awk '/version/ {gsub("\047", "", $3); print $NF}')"
-          echo "VER=$VER" >> $GITHUB_ENV
-
-      - name: Upload AppImage artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Syncplay-${{ env.VER }}-fuse3-x86_64.AppImage
-          path: |
-            dist_actions/Syncplay-${{ env.VER }}-fuse3-x86_64.AppImage
+          retention-days: ${{ github.event_name == 'pull_request' && 7 || 14 }}
