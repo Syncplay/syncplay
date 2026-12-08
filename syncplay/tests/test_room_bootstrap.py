@@ -20,7 +20,7 @@ import unittest
 
 from syncplay import constants
 from syncplay.client import SyncplayClient
-from syncplay.protocols import SyncServerProtocol
+from syncplay.protocols import SyncClientProtocol, SyncServerProtocol
 from syncplay.server import Room, ControlledRoom, Watcher
 
 
@@ -38,6 +38,18 @@ class StubServer(object):
 
     def sendFileUpdate(self, watcher):
         pass
+
+
+class StubDb(object):
+    def __init__(self):
+        self.saved = []
+        self.deleted = []
+
+    def saveRoom(self, name, playlist, playlistIndex, position, lastUpdate):
+        self.saved.append((name, playlist, playlistIndex, position, lastUpdate))
+
+    def deleteRoom(self, name):
+        self.deleted.append(name)
 
 
 def makeWatcher(name, position=None, file_=None):
@@ -73,6 +85,15 @@ class RoomBootstrapTest(unittest.TestCase):
         self.assertEqual(room.getPosition(), 3059.0)
         self.assertEqual(room.getSetBy(), watcher)
 
+    def test_controlled_room_adopts_controller_position_once_reported(self):
+        room = ControlledRoom("13371", None)
+        watcher = makeWatcher("Unruhe", position=3059.0, file_={"name": "movie.mkv", "duration": 3559})
+        room.addWatcher(watcher)
+        room.addController(watcher)
+        room._lastUpdate = time.time() - 2
+        self.assertEqual(room.getPosition(), 3059.0)
+        self.assertEqual(room.getSetBy(), watcher)
+
     def test_established_room_keeps_advancing_cached_position(self):
         room = Room("13371", None)
         watcher = makeWatcher("anya", position=3059.0)
@@ -89,6 +110,12 @@ class RoomBootstrapTest(unittest.TestCase):
         room._statePendingSince = time.time() - (constants.SERVER_STATELESS_GRACE + 1)
         self.assertEqual(room.getPosition(), 0)
 
+    def test_legacy_blank_is_served_after_two_state_intervals(self):
+        room = Room("13371", None)
+        room.addWatcher(makeWatcher("anya"))
+        room._statePendingSince = time.time() - (2 * constants.SERVER_STATE_INTERVAL + 0.1)
+        self.assertEqual(room.getPosition(), 0)
+
     def test_room_position_is_not_poisoned_by_unreported_watcher_poll(self):
         room = Room("13371", None)
         room.addWatcher(makeWatcher("anya"))
@@ -99,6 +126,30 @@ class RoomBootstrapTest(unittest.TestCase):
         unruhe.setPosition(1234.0)  # client reports its position after joining
         room._lastUpdate = time.time() - 2
         self.assertEqual(room.getPosition(), 1234.0)
+
+    def test_stateless_room_does_not_persist_fabricated_zero(self):
+        db = StubDb()
+        room = Room("persistent-room", db)
+        room.setPlaylist(["movie.mkv"])
+        room.writeToDb()
+        self.assertIsNone(db.saved[-1][3])
+        room.setPosition(1234.0, "anya")
+        self.assertEqual(db.saved[-1][3], 1234.0)
+
+    def test_loaded_room_without_position_remains_stateless(self):
+        db = StubDb()
+        room = Room("persistent-room", db)
+        room.loadRoom(("persistent-room", "movie.mkv", 0, None, 0))
+        self.assertIsNone(room.getPosition())
+        room.addWatcher(makeWatcher("anya"))
+        self.assertIsNotNone(room._statePendingSince)
+        room._statePendingSince = time.time() - (constants.SERVER_STATELESS_GRACE + 1)
+        self.assertEqual(room.getPosition(), 0)
+
+    def test_set_position_records_setter_without_watchers(self):
+        room = Room("13371", None)
+        room.setPosition(1234.0, "Unruhe")
+        self.assertEqual(room.getSetBy(), "Unruhe")
 
 
 class SendStateTest(unittest.TestCase):
@@ -131,6 +182,35 @@ class SendStateTest(unittest.TestCase):
         protocol = self._protocol()
         protocol.sendState(3059.5, False, False, None, False)
         self.assertEqual(protocol.sent[-1]["State"]["playstate"]["position"], 3059.5)
+
+
+class ProtocolWiringTest(unittest.TestCase):
+    """A stateless State must not call updateGlobalState, but must get a reply."""
+
+    def test_stateless_state_does_not_update_global_state(self):
+        class RecordingClient(object):
+            def __init__(self):
+                self.updates = []
+
+            def updateGlobalState(self, *args):
+                self.updates.append(args)
+
+            def getLocalState(self):
+                return None, None, None, None
+
+        class RecordingProtocol(SyncClientProtocol):
+            def __init__(self, client):
+                SyncClientProtocol.__init__(self, client)
+                self.sent = []
+
+            def sendMessage(self, dict_):
+                self.sent.append(dict_)
+
+        client = RecordingClient()
+        protocol = RecordingProtocol(client)
+        protocol.handleState({"ping": {}})
+        self.assertEqual(client.updates, [])
+        self.assertIn("ping", protocol.sent[-1]["State"])
 
 
 class RecordingPlayer(object):
@@ -169,7 +249,8 @@ class StubUserlist(object):
         self.currentUser = self.CurrentUser()
 
 
-def makeClient(playerPosition, lastGlobalUpdate=time.time(), globalPaused=False):
+def makeClient(playerPosition, lastGlobalUpdate=time.time(), globalPaused=False,
+               dontSlowDownWithMe=False):
     client = SyncplayClient.__new__(SyncplayClient)
     client._player = RecordingPlayer()
     client._playerPosition = playerPosition
@@ -189,7 +270,7 @@ def makeClient(playerPosition, lastGlobalUpdate=time.time(), globalPaused=False)
         "rewindOnDesync": True,
         "fastforwardOnDesync": False,
         "slowOnDesync": False,
-        "dontSlowDownWithMe": False,
+        "dontSlowDownWithMe": dontSlowDownWithMe,
     }
     return client
 
@@ -200,11 +281,37 @@ class ClientBootstrapGuardTest(unittest.TestCase):
     def test_client_ignores_bootstrap_state_for_live_player(self):
         # The #773 scenario: player at ~50:59, room re-created, server answers
         # {"position": 0, "paused": true, "setBy": null}.
-        client = makeClient(playerPosition=3059.0)
+        client = makeClient(playerPosition=3059.0, lastGlobalUpdate=None)
         client._changePlayerStateAccordingToGlobalState(0, True, False, None)
         self.assertEqual(client._player.positions, [])
         self.assertIsNone(client._player.paused)
         self.assertIsNotNone(client._lastGlobalUpdate)
+
+    def test_bootstrap_keeps_global_position_in_sync_with_player(self):
+        # dontSlowDownWithMe reports the global position back to the server.
+        client = makeClient(playerPosition=3059.0, lastGlobalUpdate=time.time() - 30,
+                            dontSlowDownWithMe=True)
+        client._globalPosition = 3029.0
+        client._changePlayerStateAccordingToGlobalState(0, True, False, None)
+        self.assertEqual(client._player.positions, [])
+        self.assertAlmostEqual(client.getGlobalPosition(), 3059.0, delta=1)
+        self.assertAlmostEqual(client.getLocalState()[0], 3059.0, delta=1)
+        self.assertIs(client.getGlobalPaused(), False)
+
+    def test_established_state_without_setby_is_not_ignored(self):
+        # Loaded persistent rooms (notably controlled ones) send a real stored
+        # position with setBy=None until a watcher poll supplies a setter.
+        client = makeClient(playerPosition=3059.0, lastGlobalUpdate=None)
+        client._changePlayerStateAccordingToGlobalState(3600.0, False, False, None)
+        self.assertEqual(client._player.positions, [3600.0])
+
+    def test_state_at_seek_threshold_is_not_ignored(self):
+        client = makeClient(playerPosition=3059.0, lastGlobalUpdate=None)
+        client._changePlayerStateAccordingToGlobalState(
+            constants.SEEK_THRESHOLD, True, False, None)
+        self.assertTrue(client._player.positions)
+        self.assertTrue(all(position == constants.SEEK_THRESHOLD
+                            for position in client._player.positions))
 
     def test_client_still_rewinds_for_real_time_difference(self):
         client = makeClient(playerPosition=3059.0)
