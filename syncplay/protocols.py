@@ -732,12 +732,6 @@ class SyncServerProtocol(JSONCommandProtocol):
             processingTime = time.time() - self._clientLatencyCalculationArrivalTime
         else:
             processingTime = 0
-        playstate = {
-                     "position": position if position else 0,
-                     "paused": paused,
-                     "doSeek": doSeek,
-                     "setBy": setBy.getName() if setBy else None
-        }
         ping = {
                 "latencyCalculation": self._pingService.newTimestamp(),
                 "serverRtt": self._pingService.getRtt()
@@ -747,8 +741,17 @@ class SyncServerProtocol(JSONCommandProtocol):
             self._clientLatencyCalculation = 0
         state = {
                  "ping": ping,
-                 "playstate": playstate,
                 }
+        # A position of None means the room has no known playstate yet (e.g. it was
+        # re-created after all users dropped).  Omit the playstate instead of
+        # fabricating position 0, which would make clients rewind to the beginning.
+        if position is not None:
+            state["playstate"] = {
+                     "position": position if position else 0,
+                     "paused": paused,
+                     "doSeek": doSeek,
+                     "setBy": setBy.getName() if setBy else None
+            }
         if forced:
             self.serverIgnoringOnTheFly += 1
         if self.serverIgnoringOnTheFly or self.clientIgnoringOnTheFly:
