@@ -4,7 +4,8 @@ on: [push, pull_request]
 jobs:
   unit-tests:
     name: Unit tests
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04, where actions/python-versions ships no Python 3.8 build.
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ['3.8', '3.11']
