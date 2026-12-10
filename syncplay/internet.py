@@ -43,14 +43,16 @@ class InternetConnectionMonitor(object):
     is not.
 
     Nothing is checked while the client is connected, so a normal session does
-    not poll the network, and playing over a LAN without internet access does not
-    produce a warning.
+    not poll the network. Nothing is checked before the first connection attempt
+    either, because at that point the state is unknown and a session over a LAN
+    with no internet access must not produce a warning.
     """
 
     def __init__(self, client, interval=CONNECTION_CHECK_INTERVAL):
         self._client = client
         self._interval = interval
         self._notified = False
+        self._wasLoggedIn = False
         self._loop = task.LoopingCall(self.check)
 
     def start(self):
@@ -62,7 +64,10 @@ class InternetConnectionMonitor(object):
 
     def check(self):
         if self._isConnectedToServer():
+            self._wasLoggedIn = True
             self._notified = False
+            return None
+        if not self._shouldWarn():
             return None
         connectionCheck = threads.deferToThread(hasInternetConnection)
         connectionCheck.addCallback(self._connectionChecked)
@@ -73,6 +78,15 @@ class InternetConnectionMonitor(object):
     def _isConnectedToServer(self):
         protocol = getattr(self._client, "_protocol", None)
         return protocol is not None and protocol.logged
+
+    def _shouldWarn(self):
+        """
+        Warn only after this client has logged in before, or after a connection
+        attempt has failed. Until then there is nothing to report.
+        """
+        if self._wasLoggedIn:
+            return True
+        return getattr(self._client, "reconnecting", False)
 
     def _connectionChecked(self, hasInternet):
         if hasInternet:
