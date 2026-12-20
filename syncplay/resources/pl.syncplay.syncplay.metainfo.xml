@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>pl.syncplay.syncplay</id>
+  <name>Syncplay</name>
+  <developer id="pl.syncplay">
+    <name>Syncplay</name>
+  </developer>
+  <summary>Client/server to synchronize media playback on mpv/VLC/MPC-HC/MPC-BE on many computers</summary>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <description>
+    <p>
+      Syncplay synchronises the position and play state of multiple media players so that the viewers can watch the same thing at the same time. This means that when one person pauses/unpauses playback or seeks (jumps position) within their media player then this will be replicated across all media players connected to the same server and in the same &apos;room&apos; (viewing session). When a new person joins they will also be synchronised. Syncplay also includes text-based chat so you can discuss a video as you watch it (or you could use third-party Voice over IP software to talk over a video).
+    </p>
+  </description>
+  <launchable type="desktop-id">syncplay.desktop</launchable>
+  <url type="homepage">https://syncplay.pl/</url>
+  <screenshots>
+    <screenshot type="default" environment="gnome">
+      <caption>Connection and media player settings</caption>
+      <image>https://raw.githubusercontent.com/gmanka-flatpaks/pl.syncplay.syncplay/5794b9ebd42077dbdceda0513c5fa75b190b5b05/light1.png</image>
+    </screenshot>
+    <screenshot environment="gnome">
+      <caption>Room participants, chat and shared playlist</caption>
+      <image>https://raw.githubusercontent.com/gmanka-flatpaks/pl.syncplay.syncplay/5794b9ebd42077dbdceda0513c5fa75b190b5b05/light2.png</image>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <caption>Connection and media player settings</caption>
+      <image>https://raw.githubusercontent.com/gmanka-flatpaks/pl.syncplay.syncplay/5794b9ebd42077dbdceda0513c5fa75b190b5b05/dark1.png</image>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <caption>Room participants, chat and shared playlist</caption>
+      <image>https://raw.githubusercontent.com/gmanka-flatpaks/pl.syncplay.syncplay/5794b9ebd42077dbdceda0513c5fa75b190b5b05/dark2.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="1.7.6" date="2026-08-05">
+      <url>https://github.com/Syncplay/syncplay/releases/tag/v1.7.6</url>
+    </release>
+  </releases>
+</component>
