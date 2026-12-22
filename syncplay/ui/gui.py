@@ -2,6 +2,7 @@
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -250,6 +251,7 @@ class CertificateDialog(QtWidgets.QDialog):
 
 
 class MainWindow(QtWidgets.QMainWindow):
+    updateCheckFinished = QtCore.Signal(object)
     insertPosition = None
     playlistState = []
     updatingPlaylist = False
@@ -1209,6 +1211,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._syncplayClient.stop()
 
     def closeEvent(self, event):
+        self._closing = True
         self.exitSyncplay()
         self.saveSettings()
 
@@ -2141,8 +2144,44 @@ class MainWindow(QtWidgets.QMainWindow):
 
     @needsClient
     def checkForUpdates(self, userInitiated=False):
+        if self._updateCheckInProgress:
+            if userInitiated:
+                self._updateCheckUserInitiated = True
+            return
+        self._updateCheckInProgress = True
+        self._updateCheckUserInitiated = userInitiated
         self.lastCheckedForUpdates = QDateTime.currentDateTime()
-        updateStatus, updateMessage, updateURL, self.publicServerList = self._syncplayClient.checkForUpdate(userInitiated)
+        client = self._syncplayClient
+
+        def _runUpdateCheck():
+            try:
+                result = client.checkForUpdate(userInitiated)
+            except Exception as e:
+                import syncplay
+                result = (
+                    "failed",
+                    str(e) + "\n-----\n" + getMessage("update-check-failed-notification").format(syncplay.version),
+                    constants.SYNCPLAY_DOWNLOAD_URL,
+                    None,
+                )
+            try:
+                self.updateCheckFinished.emit(result)
+            except RuntimeError:
+                pass
+
+        updateThread = threading.Thread(target=_runUpdateCheck, name='SyncplayUpdateCheck')
+        updateThread.daemon = True
+        updateThread.start()
+
+    def _handleUpdateCheckResult(self, result):
+        userInitiated = self._updateCheckUserInitiated
+        self._updateCheckInProgress = False
+        self._updateCheckUserInitiated = False
+        if self._closing:
+            return
+        updateStatus, updateMessage, updateURL, publicServerList = result
+        if publicServerList is not None:
+            self.publicServerList = publicServerList
 
         if updateMessage is None:
             if updateStatus == "uptodate":
@@ -2328,6 +2367,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.newWatchlist = []
         self.publicServerList = []
         self.lastCheckedForUpdates = None
+        self._closing = False
+        self._updateCheckInProgress = False
+        self._updateCheckUserInitiated = False
+        self.updateCheckFinished.connect(self._handleUpdateCheckResult)
         self._syncplayClient = None
         self.folderSearchEnabled = True
         self.hideEmptyRooms = False
