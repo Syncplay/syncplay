@@ -27,7 +27,7 @@ Use this file as the documentation router. Do **not** load every reference docum
 Syncplay is maintained by a small number of volunteers, so maintainability takes priority over adding features. `CONTRIBUTING.md` sets out the project's priorities.
 
 - Prefer the smallest change which solves the problem. Do not add features, options, or abstractions beyond what was asked for.
-- Do not start any of the following unless a maintainer has agreed to it in an issue. Tell the user that agreement is needed, and suggest a smaller alternative where there is one:
+- Do not start any of the following unless a Syncplay org member has agreed to it in an issue. Tell the user that agreement is needed, and suggest a smaller alternative where there is one:
   - large changes, including rewrites, broad refactoring, and restructuring of the project;
   - new third-party dependencies;
   - new distribution measures, such as additional package formats, installers, containers, or build systems, including files to help others package Syncplay;

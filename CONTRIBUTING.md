@@ -4,7 +4,7 @@ Thank you for helping to improve Syncplay. The main development team is just a f
 
 ## Project priorities
 
-**We prioritise maintainability over feature completeness.** Every addition has to be reviewed, tested, translated and supported on several platforms and media players for years to come. A useful feature may still be declined if it would make Syncplay harder to maintain.
+**We prioritise maintainability over feature completeness.** Every addition has to be reviewed, tested, translated and supported on several platforms and media players for years to come. A useful feature may still be declined if it would make Syncplay harder to maintain. This is in line with our long-standing approach, as set out in [#315](https://github.com/Syncplay/syncplay/issues/315).
 
 We are most likely to accept:
 - bug fixes, especially for crashes, syncing problems and compatibility with current media players, operating systems and libraries;
@@ -18,11 +18,11 @@ We want to minimise:
 - support for new media players, unless they are based on mpv and are likely to need little maintenance or testing;
 - new distribution measures, such as additional package formats, installers, containers or build systems, including files to help others package Syncplay. These can become out of date, and people may expect us to test and maintain them, so we might not accept them. For example, we had to [drop support for AppImage and Snap](https://github.com/Syncplay/syncplay/issues/643).
 
-Please open an issue and get agreement from a maintainer before working on anything in the second list, including any new media player. Large pull requests submitted without prior agreement may be closed without a detailed review.
+Please open an issue and get agreement from a [Syncplay org member](https://github.com/orgs/Syncplay/people) before working on anything in the second list, including any new media player. Large pull requests submitted without prior agreement may be closed without a detailed review.
 
 ### Connections to other servers
 
-Syncplay should only connect to syncplay.pl (to check for updates and list public servers) and to the Syncplay server chosen by the user. Anything which would contact another server needs approval from the Syncplay developers first, with a strong justification and an explanation of how users would give their consent.
+Syncplay should only connect to syncplay.pl (to check for updates and list public servers) and to the Syncplay server chosen by the user. Anything which would contact another server needs agreement from a Syncplay org member first, with a strong justification and an explanation of how users would give their consent.
 
 ## Making a change
 

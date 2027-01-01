@@ -21,4 +21,4 @@ For AI translations, also say who checked them and that they are fluent in the l
 - [ ] This pull request contains one fix or improvement, with no unrelated changes.
 - [ ] I have run Syncplay with this change and tested it myself.
 - [ ] I understand every line of this change. Any AI tool I used followed [AGENTS.md](https://github.com/Syncplay/syncplay/blob/master/AGENTS.md).
-- [ ] If this is a large change, or adds a dependency, media player, distribution method or connection to another server, a maintainer agreed to it in this issue: <!-- link, or "not applicable" -->
+- [ ] If this is a large change, or adds a dependency, media player, distribution method or connection to another server, a Syncplay org member agreed to it in this issue: <!-- link, or "not applicable" -->
