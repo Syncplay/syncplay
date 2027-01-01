@@ -1211,11 +1211,11 @@ class SyncplayClient(object):
             params = urllib.parse.urlencode({'version': syncplay.version, 'milestone': syncplay.milestone, 'release_number': syncplay.release_number, 'language': syncplay.messages.messages["CURRENT"], 'platform': sys.platform, 'architecture': architecture, 'machine': machine, 'userInitiated': userInitiated})
             if isMacOS():
                 import requests
-                response = requests.get(constants.SYNCPLAY_UPDATE_URL.format(params))
+                response = requests.get(constants.SYNCPLAY_UPDATE_URL.format(params), timeout=constants.SYNCPLAY_WEB_REQUEST_TIMEOUT)
                 response = response.text
             else:
-                f = urllib.request.urlopen(constants.SYNCPLAY_UPDATE_URL.format(params))
-                response = f.read()
+                with urllib.request.urlopen(constants.SYNCPLAY_UPDATE_URL.format(params), timeout=constants.SYNCPLAY_WEB_REQUEST_TIMEOUT) as f:
+                    response = f.read()
                 response = response.decode('utf-8')
             response = response.replace("<p>", "").replace("</p>", "").replace("<br />", "").replace("&#8220;", "\"").replace("&#8221;", "\"")  # Fix Wordpress
             response = json.loads(response)

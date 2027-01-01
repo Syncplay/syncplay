@@ -383,6 +383,7 @@ SCROLLING_MODE = "Scrolling"
 SYNCPLAY_UPDATE_URL = "https://syncplay.pl/checkforupdate?{}"  # Params
 SYNCPLAY_DOWNLOAD_URL = "https://syncplay.pl/download/"
 SYNCPLAY_PUBLIC_SERVER_LIST_URL = "https://syncplay.pl/listpublicservers?{}"  # Params
+SYNCPLAY_WEB_REQUEST_TIMEOUT = 10.0  # Secs - Timeout for update check and public server list requests
 
 DEFAULT_TRUSTED_DOMAINS = ["youtube.com", "youtu.be"]
 TRUSTABLE_WEB_PROTOCOLS = ["http", "https"]
