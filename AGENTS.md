@@ -15,11 +15,28 @@ Use this file as the documentation router. Do **not** load every reference docum
 - File changes should preserve pause/play state unless the behaviour specification says otherwise.
 - Follow the Python minimum declared by the live repository. If it is still Python 3.8, keep 3.8 compatibility by default, but a deliberate move to Python 3.9 is acceptable when it materially improves the implementation; never introduce 3.9-only code silently while the project still declares 3.8 support.
 - Do not add third-party dependencies without explicit project-level agreement.
+- Protect users' privacy: do not make it easy to share private information by accident, especially clipboard contents.
 - Preserve Windows, macOS, Linux, GUI, and console compatibility where the affected code supports them.
 - Preserve mixed-version client/server compatibility unless an intentional compatibility break has been agreed and documented.
 - Keep changes minimal and focused. Do not combine unrelated cleanup or refactoring with a behavioural fix.
 - Match Syncplay's existing local code shape. Do not reflow simple existing-style statements into multiline code merely to satisfy generic line-length or formatter conventions.
 - All user-visible strings go through the messages system; do not make control-flow or protocol decisions from translated text.
+
+## Scope: maintainability over feature completeness
+
+Syncplay is maintained by a small number of volunteers, so maintainability takes priority over adding features. `CONTRIBUTING.md` sets out the project's priorities.
+
+- Prefer the smallest change which solves the problem. Do not add features, options, or abstractions beyond what was asked for.
+- Do not start any of the following unless a maintainer has agreed to it in an issue. Tell the user that agreement is needed, and suggest a smaller alternative where there is one:
+  - large changes, including rewrites, broad refactoring, and restructuring of the project;
+  - new third-party dependencies;
+  - new distribution measures, such as additional package formats, installers, containers, or build systems, including files to help others package Syncplay;
+  - connections to any server other than `syncplay.pl` and the Syncplay server chosen by the user. These also need a strong justification and an explanation of how users would give their consent;
+  - support for new media players. These are only considered if they are based on mpv and are likely to need little maintenance or testing.
+- Before starting, check whether an existing issue or pull request already covers the change, and tell the user if so.
+- Never tell the user that something was tested unless it was actually run. List what still needs to be tested by hand, including the platforms and media players.
+- When preparing a pull request, complete `.github/PULL_REQUEST_TEMPLATE.md` accurately. State that AI was used and which tool. Leave the extent of manual review and the personal declarations in its checklist for the user to complete.
+- Do not put security problems in a public issue, pull request, or commit message. Tell the user to report them privately, as described in `CONTRIBUTING.md`.
 
 ## Authority and conflict resolution
 

@@ -42,6 +42,12 @@ When a new person joins they will also be synchronised. Syncplay also includes t
 
 Syncplay is not a file sharing service.
 
+## Contributing
+
+Bug fixes and small, focused improvements are welcome. We prioritise maintainability over feature completeness, and want to minimise large changes and new distribution measures (such as additional package formats), so please open an issue to discuss these before starting work.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for more information. If you use AI coding tools then make sure they follow [AGENTS.md](AGENTS.md).
+
 ## License
 
 This project, the Syncplay released binaries, and all the files included in this repository unless stated otherwise in the header of the file, are licensed under the [Apache License, version 2.0](https://www.apache.org/licenses/LICENSE-2.0.html). A copy of this license is included in the LICENSE file of this repository. Licenses and attribution notices for third-party media are set out in [third-party-notices.txt](syncplay/resources/third-party-notices.txt).

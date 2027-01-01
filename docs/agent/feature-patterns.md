@@ -92,7 +92,9 @@ Preferred shape:
 - for one-item-per-line text areas, prefer the existing `utils.getListAsMultilineString` / `convertMultilineStringToList` helpers where they fit;
 - follow the layout patterns of nearby configuration sections rather than inventing a new visual structure;
 - console prompts should use simple keyboard choices and remain behaviourally analogous to the GUI action;
-- keep behaviour-changing decisions in client/core methods, not widget event handlers.
+- keep behaviour-changing decisions in client/core methods, not widget event handlers;
+- when text is transformed for display (for example decoding, credential removal, elision, localisation, or shortening), do not assume the displayed string remains suitable as behavioural data;
+- if later actions need the original identifier, retain the canonical value separately in widget/model data, use a named project constant for any custom Qt role, and make action handlers read the canonical value rather than reconstructing it from displayed text.
 
 All visible text follows `i18n.md`.
 
@@ -102,8 +104,8 @@ Use for any new text visible to users.
 
 1. Add the English key first in `messages_en.py`.
 2. Use `getMessage()` from code.
-3. Use `.format()` for placeholders in the project's existing style.
-4. Keep placeholder names/meaning stable across translations.
+3. Use `.format()` with positional `{}` placeholders, in the project's existing style.
+4. Keep the number, order, and meaning of placeholders the same across translations.
 5. Do not guess translations when confidence is low; English fallback/missing translation is preferable to a wrong translation.
 6. Check touched language files for duplicate keys.
 

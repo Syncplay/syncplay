@@ -87,7 +87,7 @@ Read `i18n.md` whenever message files or user-facing text are changed.
 ## GUI and console safety
 
 - Core/client code should communicate through the UI abstraction rather than importing GUI-specific behaviour.
-- A new user interaction exposed through the common UI must have a safe implementation in both GUI and console/no-GUI contexts where that interface is used.
+- Any new method or interaction exposed through the common UI abstraction that can be invoked during console/no-GUI operation must have a safe console/no-GUI implementation; do not leave a GUI-only method on a shared interface that core/client code may call in console mode.
 - Matching GUI/console methods should use the same method name and compatible signature.
 - User input belongs in UI code; do not call `input()` from client/server core logic.
 - Use Qt objects through `syncplay.vendor.Qt` and follow existing PySide/PySide6 compatibility patterns.

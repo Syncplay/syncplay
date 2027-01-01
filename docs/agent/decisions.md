@@ -119,3 +119,19 @@ Natural EOF can mark a file watched directly.
 For ambiguous transitions near the end of a file, elapsed wall-clock time at an end position is not enough. Detection should use actual observed playback near EOF so opening or seeking to the end and leaving the player paused does not count as watching the file.
 
 Qualifying playback may accumulate across separate periods; it does not need to be continuous. Time spent paused or outside the qualifying near-EOF region should not count as observed near-EOF playback.
+
+## Decision: Preserve canonical media identifiers separately from display representations
+
+**Status:** Current  
+**Applies to:** URLs, filenames, playlist entries, user-list presentation, OSD, notifications
+
+URLs and filenames used for playlist identity, playback, protocol state, matching, copying/recovery, trust checks, and other behavioural operations should preserve their canonical value. Presentation code may derive a temporary human-readable form, but that display value must not replace the canonical value used for actions.
+
+For URLs:
+- do not blanket-`unquote()` a URL before adding it to a playlist or opening it; percent-encoded reserved characters can change URL semantics when decoded (for example, `%23` becoming a fragment delimiter);
+- decode URLs only in temporary presentation values where human readability is desired.
+
+Reasoning:
+- URL escaping is part of resource identity, not merely cosmetic formatting;
+- presentation transformations must not silently alter what media Syncplay opens or shares;
+- retaining canonical data separately prevents UI formatting from feeding back into behaviour.

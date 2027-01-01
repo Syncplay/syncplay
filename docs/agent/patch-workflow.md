@@ -33,6 +33,7 @@ If the intended change deliberately alters behaviour, update `sync-behaviour.md`
 - Read the complete relevant function/class, not only the line reported in an issue.
 - Search all call sites for behaviour-changing helpers.
 - Search all references before renaming/removing a constant, field, message key, method, or config option.
+- When changing how a value is displayed in a widget/model, search for code that later reads that displayed value back to perform an action; preserve the canonical value separately when display formatting is lossy.
 - Check adjacent platform/UI/protocol branches before resolving a merge conflict; newer unrelated fixes must not be discarded.
 - Prefer existing project helpers/patterns over adding parallel mechanisms.
 

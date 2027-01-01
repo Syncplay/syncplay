@@ -169,6 +169,12 @@ These behaviours are guided by the following principles:
 - **Functionality and focus**  
   Syncplay exists to help people watch together, not manage state.
 
+- **Responsiveness**  
+  Act on user actions promptly, and tell the user when what they asked for is not possible.
+
+- **Privacy**  
+  Avoid making it easy for users to share private information unintentionally, especially from the clipboard.
+
 - **Compatibility**  
   Behaviour should remain stable across clients, servers, and media players wherever possible.
 
