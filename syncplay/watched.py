@@ -973,9 +973,15 @@ class WatchedManager(object):
         directory = utils.getCorrectedDirectoryForFile(filePath)
         if utils.isWatchedSubfolder(directory):
             return False
+        if not self._isInMediaDirectory(directory):
+            return False
 
         watchedDirectory = utils.getWatchedSubfolder(directory)
         return bool((watchedDirectory and os.path.isdir(watchedDirectory)) or constants.WATCHED_AUTOCREATESUBFOLDERS)
+
+    def _isInMediaDirectory(self, directory):
+        fileSwitch = self._client.fileSwitch
+        return bool(fileSwitch.isDirectoryInList(directory, fileSwitch.mediaDirectories))
 
     def _createWatchedSubdirIfNeeded(self, subfolderPath):
         if not subfolderPath:
@@ -1013,7 +1019,7 @@ class WatchedManager(object):
                     getMessage("watched-file-tracking-disabled-error"))
                 return False
 
-            if not self._shouldUseWatchedSubfolderInfo():
+            if not self._shouldUseWatchedSubfolderInfo() or not self._isInMediaDirectory(directory):
                 if self._shouldUseWatchedHistoryInfo() and not self._recordHistory("watched", filename, showConcurrentUpdateError=True):
                     return False
                 self._showManualActionMessage(
@@ -1054,8 +1060,8 @@ class WatchedManager(object):
             watchedDirectoryPath = os.path.dirname(fileSourcePath)
             filename = os.path.basename(fileSourcePath)
 
-            # JSON-only mode: no watched subfolder configured, just remove from the index
-            if len(constants.WATCHED_SUBFOLDER) == 0:
+            # JSON-only mode: moving to a watched subfolder is not enabled, just remove from the index
+            if not self._shouldUseWatchedSubfolderInfo():
                 if not constants.WATCHED_HISTORY_ENABLED:
                     self._client.ui.showErrorMessage(
                         getMessage("watched-file-tracking-disabled-error"))
@@ -1494,18 +1500,7 @@ class WatchedManager(object):
             return False
         if utils.isURL(filePath):
             return False
-        return self.isWatchedFile(filePath) or self.isFileInWatchedSubfolder(filePath)
-
-    def isFileInWatchedSubfolder(self, filePath):
-        if not filePath:
-            return False
-        if utils.isURL(filePath):
-            return False
-        correctedPath = utils.getCorrectedPathForFile(filePath)
-        if not correctedPath:
-            return False
-        directoryPath = os.path.dirname(correctedPath)
-        return utils.isWatchedSubfolder(directoryPath) and os.path.exists(correctedPath)
+        return self.isWatchedFile(filePath)
 
     def isWatchedFile(self, filePath):
         if not filePath:

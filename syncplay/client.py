@@ -2679,9 +2679,9 @@ class FileSwitchManager(object):
 
     def isDirectoryInList(self, directoryToFind, folderList):
         if directoryToFind and folderList:
-            normedDirectoryToFind = os.path.normcase(os.path.normpath(directoryToFind))
+            normedDirectoryToFind = os.path.join(os.path.normcase(os.path.normpath(directoryToFind)), "")
             for listedFolder in folderList:
-                normedListedFolder = os.path.normcase(os.path.normpath(listedFolder))
+                normedListedFolder = os.path.join(os.path.normcase(os.path.normpath(listedFolder)), "")
                 if normedDirectoryToFind.startswith(normedListedFolder):
                     return True
             return False
