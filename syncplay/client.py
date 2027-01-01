@@ -10,7 +10,7 @@ import threading
 import time
 from copy import deepcopy
 from functools import wraps
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from twisted.application.internet import ClientService
 from twisted.internet.endpoints import HostnameEndpoint
@@ -563,7 +563,7 @@ class SyncplayClient(object):
         self.lastUpdatedFileTime = time.time()
         newPath = ""
         if utils.isURL(path):
-            filename = path
+            filename = self.playlist.getURLAsListedInPlaylist(path)
         if not path:
             return
         try:
@@ -1890,10 +1890,19 @@ class SyncplayPlaylist():
         except ValueError:
             return
 
+    def getURLAsListedInPlaylist(self, url):
+        # Some players decode URLs, so they might not exactly match the playlist
+        if url not in self._playlist:
+            for item in self._playlist:
+                if utils.isURL(item) and unquote(item) == unquote(url):
+                    return item
+        return url
+
     def changeToPlaylistIndexFromFilename(self, filename):
         try:
             index = self._playlist.index(filename)
             if index != self._playlistIndex:
+                self.queuedIndexFilename = None
                 self.changeToPlaylistIndex(index, resetPosition=True)
             else:
                 if filename == self.queuedIndexFilename:
