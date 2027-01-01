@@ -983,7 +983,7 @@ class WatchedManager(object):
     def _moveFile(self, sourcePath, destinationPath):
         if os.path.exists(destinationPath):
             raise FileExistsError(destinationPath)
-        shutil.move(sourcePath, destinationPath)
+        os.rename(sourcePath, destinationPath)
 
     # ------------------------------------------------------------------
     # Manual mark watched / unwatched
