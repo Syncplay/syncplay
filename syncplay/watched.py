@@ -300,7 +300,12 @@ class EpisodeFilenameParser(object):
             "season": candidate.get("season"),
             "episodeStart": candidate.get("episodeStart"),
             "episodeEnd": candidate.get("episodeEnd"),
+            "part": self._getEpisodePart(candidate.get("suffixKey")),
         }
+
+    def _getEpisodePart(self, suffixKey):
+        match = re.search(r'\b(?:part|pt)\s*(\d{1,2})\b', suffixKey or "")
+        return int(match.group(1)) if match else None
 
     def _getEpisodeFilenameCandidatesFromCleanedName(self, cleanedName):
         candidates = []
@@ -1259,6 +1264,7 @@ class WatchedManager(object):
         """Return a dict mapping playlist indexes to first out-of-sequence warnings per show and season."""
         warnings = {}
         lastEpisodeByKey = {}
+        lastPartByKey = {}
         flaggedKeys = set()
         episodeContext = self._episodeFilenameParser.getContext(playlist)
 
@@ -1287,14 +1293,18 @@ class WatchedManager(object):
                 if episodeEnd is None:
                     episodeEnd = episodeStart
                 lastEpisodeByKey[key] = episodeEnd
+                lastPartByKey[key] = info["part"]
                 continue
 
+            part = info["part"]
+            lastPart = lastPartByKey.get(key)
+            partsOutOfOrder = episodeStart == lastEpisode and part is not None and lastPart is not None and part < lastPart
             expectedEpisode = self._getExpectedEpisodeAfter(lastEpisode)
-            if self._shouldWarnAboutEpisodeOrder(lastEpisode, episodeStart):
+            if partsOutOfOrder or self._shouldWarnAboutEpisodeOrder(lastEpisode, episodeStart):
                 warnings[index] = {
                     "expectedEpisode": expectedEpisode,
-                    "previousEpisode": lastEpisode,
-                    "episode": episodeStart,
+                    "previousEpisode": "{} ({})".format(lastEpisode, lastPart) if partsOutOfOrder else lastEpisode,
+                    "episode": "{} ({})".format(episodeStart, part) if partsOutOfOrder else episodeStart,
                     "seriesKey": info["seriesKey"],
                     "season": info["season"],
                 }
@@ -1305,12 +1315,16 @@ class WatchedManager(object):
                 episodeEnd = episodeStart
             if episodeEnd > lastEpisode:
                 lastEpisodeByKey[key] = episodeEnd
+                lastPartByKey[key] = part
+            elif episodeEnd == lastEpisode and part is not None:
+                lastPartByKey[key] = part
 
         return warnings
 
     def _shouldWarnAboutEpisodeOrder(self, lastEpisode, episodeStart):
         # Warn for both backwards order, such as 03 -> 02, and forward gaps, such as 01 -> 03.
-        if episodeStart <= lastEpisode:
+        # The same number again is allowed, as it could be another part or version of an episode.
+        if episodeStart < lastEpisode:
             return True
         difference = episodeStart - lastEpisode
         if difference <= 1:
