@@ -25,7 +25,7 @@ setuptools.setup(
     long_description_content_type="text/markdown",
     url=projectURL,
     download_url=projectURL + 'download/',
-    packages=setuptools.find_packages(),
+    packages=setuptools.find_packages(exclude=["syncplay.tests"]),
     install_requires=installRequirements,
     python_requires=">=3.4",
     entry_points={
