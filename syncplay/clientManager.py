@@ -1,5 +1,6 @@
 
 from syncplay import ui
+from syncplay.internet import InternetConnectionMonitor
 from syncplay.messages import getMessage
 from syncplay.ui.ConfigurationGetter import ConfigurationGetter
 
@@ -13,6 +14,7 @@ class SyncplayClientManager(object):
         syncplayClient = SyncplayClient(config["playerClass"], interface, config)
         if syncplayClient:
             interface.addClient(syncplayClient)
+            InternetConnectionMonitor(syncplayClient).start()
             syncplayClient.start(config['host'], config['port'])
         else:
             interface.showErrorMessage(getMessage("unable-to-start-client-error"), True)
