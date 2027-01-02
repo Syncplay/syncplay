@@ -119,7 +119,8 @@ FALLBACK_MAX_FILENAME_LENGTH = 250  # Number of displayed characters
 # Options for the File Switch feature:
 FOLDER_SEARCH_FIRST_FILE_TIMEOUT = 25.0  # Secs - How long to wait to find the first file in folder search (to take account of HDD spin up)
 FOLDER_SEARCH_TIMEOUT = 20.0  # Secs - How long to wait until searches in folder to update cache are aborted (after first file is found)
-FOLDER_SEARCH_WARNING_THRESHOLD = 2.0 # Secs - how long until a warning saying how many files have been scanned
+FOLDER_SEARCH_WARNING_BASE_DELAY = 3.0  # Secs - Added to FOLDER_SEARCH_WARNING_THRESHOLD, which may already be saved in the user's config
+FOLDER_SEARCH_WARNING_THRESHOLD = 2.0 # Secs - how long (on top of the base delay) until a warning saying how many files have been scanned
 FOLDER_SEARCH_DOUBLE_CHECK_INTERVAL = 30.0  # Secs - Frequency of updating cache
 
 # Changable values for watched features (you usually don't need to change these)

@@ -2610,21 +2610,23 @@ class FileSwitchManager(object):
                     # Actual directory search
                     newMediaFilesCache = {}
                     startTime = time.time()
-                    fileCount = 0
-                    lastWarningTime = None
                     for directory in dirsToSearch:
+                        directoryStartTime = time.time()
+                        fileCount = 0
+                        lastWarningTime = None
                         for root, dirs, files in os.walk(directory):
-                            fileCount += 1
+                            fileCount += len(files)
                             newMediaFilesCache[root] = files
                             timeTakenSoFar = time.time() - startTime
                             if timeTakenSoFar > constants.FOLDER_SEARCH_TIMEOUT:
                                 reactor.callLater(0.1, self._client.ui.showErrorMessage, getMessage("folder-search-timeout-error").format(directory, fileCount),False)
                                 self.folderSearchEnabled = False
                                 return
-                            if timeTakenSoFar > constants.FOLDER_SEARCH_WARNING_THRESHOLD:
-                                if not lastWarningTime or timeTakenSoFar - lastWarningTime >= 1:
-                                    reactor.callLater(0.1, self._client.ui.showErrorMessage, getMessage("folder-search-timeout-warning").format(int(timeTakenSoFar), fileCount, directory),False)
-                                    lastWarningTime = timeTakenSoFar
+                            timeTakenForDirectory = time.time() - directoryStartTime
+                            if timeTakenForDirectory > constants.FOLDER_SEARCH_WARNING_BASE_DELAY + constants.FOLDER_SEARCH_WARNING_THRESHOLD:
+                                if not lastWarningTime or timeTakenForDirectory - lastWarningTime >= 1:
+                                    reactor.callLater(0.1, self._client.ui.showErrorMessage, getMessage("folder-search-timeout-warning").format(int(timeTakenForDirectory), fileCount, directory),False)
+                                    lastWarningTime = timeTakenForDirectory
 
                     if self.mediaFilesCache != newMediaFilesCache:
                         self.mediaFilesCache = newMediaFilesCache
