@@ -309,6 +309,8 @@ class EpisodeFilenameParser(object):
 
     def _getEpisodeFilenameCandidatesFromCleanedName(self, cleanedName):
         candidates = []
+        if len(cleanedName) > constants.EPISODE_FILENAME_MAX_LENGTH or len(re.findall(r'\d+', cleanedName)) > constants.EPISODE_FILENAME_MAX_NUMBERS:
+            return candidates  # Very long names, or those with lots of numbers, are very slow to check
 
         explicitPatterns = [
             (120, "seasonEpisode", re.compile(r'(?i)(?P<prefix>.*?)[\s._-]*S(?P<season>\d{1,2})[\s._-]*E(?P<episode>\d{1,3}(?:\.5)?)(?:\s*(?:-|\+)\s*E?(?P<episodeEnd>\d{1,3}(?:\.5)?))?(?P<suffix>(?:[\s._-].*)?)$')),
